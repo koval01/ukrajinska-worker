@@ -31,6 +31,27 @@ Usage Examples:
 Note: For POST requests, the body must be a valid JSON with a "text" key.
 """
 
+UKR_CYRILLIC_ALPHABET = set(
+    "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя"
+    "АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ"
+)
+
+LATYNKA_ALPHABET = set(
+    "abcdefgijklmnoprstuvxyz"
+    "ABCDEFGIJKLMNOPRSTUVXYZ"
+    "ğïčšŝžȷĞÏČŠŜŽ"
+)
+
+
+def get_invalid_cyrillic_chars(text: str) -> list:
+    """Возвращает список букв, которые не относятся к украинской кириллице."""
+    return sorted(list(set(c for c in text if c.isalpha() and c not in UKR_CYRILLIC_ALPHABET)))
+
+
+def get_invalid_latynka_chars(text: str) -> list:
+    """Возвращает список букв, которые не относятся к латинице ДСТУ 9112:2021 (Система А)."""
+    return sorted(list(set(c for c in text if c.isalpha() and c not in LATYNKA_ALPHABET)))
+
 
 class Default(WorkerEntrypoint):
     async def fetch(self, request):
@@ -84,8 +105,29 @@ class Default(WorkerEntrypoint):
             )
 
         if path == "/to-latin":
+            invalid_chars = get_invalid_cyrillic_chars(text)
+            if invalid_chars:
+                return Response(
+                    json.dumps({
+                        "error": "Input rejected. Only Ukrainian Cyrillic letters are allowed.",
+                        "invalid_characters": invalid_chars
+                    }, ensure_ascii=False),
+                    status=400,
+                    headers=json_headers
+                )
             translated = translator.to_latin(text)
-        else:
+
+        else:  # path == "/to-cyrillic"
+            invalid_chars = get_invalid_latynka_chars(text)
+            if invalid_chars:
+                return Response(
+                    json.dumps({
+                        "error": "Input rejected. Only DSTU 9112:2021 (System A) Latin letters are allowed.",
+                        "invalid_characters": invalid_chars
+                    }, ensure_ascii=False),
+                    status=400,
+                    headers=json_headers
+                )
             translated = translator.to_cyrillic(text)
 
         response_data = {
